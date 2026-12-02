@@ -1,0 +1,1601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spot the Phish | Capstone Prototype</title>
+<style>
+  :root {
+    --ink: #0a0a0f;
+    --ink-2: #3f3f4b;
+    --muted: #7a7a89;
+    --line: rgba(10, 10, 20, .08);
+    --line-2: rgba(10, 10, 20, .14);
+    --bg: #f5f5f8;
+    --card: #ffffff;
+    --accent: #6d5efc;
+    --accent-2: #22d3ee;
+    --good: #12b76a;
+    --good-bg: #e7f8ef;
+    --bad: #f04438;
+    --bad-bg: #feeceb;
+    --amber: #f5a524;
+    --radius: 22px;
+    --shadow: 0 1px 2px rgba(10,10,20,.04), 0 12px 32px -12px rgba(10,10,20,.12);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Inter", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background:
+      radial-gradient(700px 420px at 12% -8%, rgba(109,94,252,.16), transparent 60%),
+      radial-gradient(640px 400px at 95% -4%, rgba(34,211,238,.14), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    color: var(--ink);
+    line-height: 1.55;
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+    letter-spacing: -.011em;
+  }
+  button { font-family: inherit; }
+  :focus-visible { outline: 3px solid rgba(109,94,252,.45); outline-offset: 2px; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    position: sticky; top: 12px; z-index: 50;
+    margin: 12px auto 0; max-width: 1120px; width: calc(100% - 24px);
+    background: rgba(255,255,255,.72);
+    -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 10px 14px 10px 12px;
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    box-shadow: var(--shadow);
+  }
+  .logo {
+    width: 36px; height: 36px; border-radius: 12px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    display: grid; place-items: center; font-size: 18px; color: #fff;
+    box-shadow: 0 6px 16px -4px rgba(109,94,252,.55);
+  }
+  .brand b { display: block; font-size: 15px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+  .brand span { font-size: 12px; color: var(--muted); }
+  .spacer { flex: 1; }
+  .pill {
+    background: #f0f0f6; color: var(--ink-2);
+    padding: 6px 12px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap;
+  }
+  #rolePill { background: rgba(109,94,252,.12); color: #4b3fd6; }
+  .resetbtn {
+    background: #fff; color: var(--ink-2); cursor: pointer;
+    border: 1px solid var(--line-2); padding: 7px 14px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 600; white-space: nowrap; transition: background .15s, transform .1s;
+  }
+  .resetbtn:hover { background: #f5f5f8; }
+  .resetbtn:active { transform: scale(.97); }
+  .progress-wrap { width: 150px; }
+  .progress-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; font-weight: 600; }
+  .progress { height: 6px; background: #e9e9f1; border-radius: 99px; overflow: hidden; }
+  .progress > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; transition: width .5s cubic-bezier(.2,.8,.2,1); }
+  .onrole .hideonrole { display: none; }
+
+  .wrap { max-width: 1120px; margin: 26px auto; padding: 0 18px 70px; }
+
+  .intro {
+    display: flex; gap: 16px; align-items: flex-start;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 20px 22px; margin-bottom: 18px; font-size: 15px;
+    box-shadow: var(--shadow);
+  }
+  .intro .ico {
+    font-size: 22px; line-height: 1; flex: none;
+    width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(109,94,252,.14), rgba(34,211,238,.14));
+  }
+  .intro .rl { margin-top: 6px; font-size: 14px; color: var(--ink-2); }
+  .intro .note { margin-top: 10px; font-size: 13px; color: var(--muted); }
+
+  /* ---------- role picker ---------- */
+  .rolehead { text-align: center; margin: 28px auto 30px; max-width: 720px; }
+  .rolehead h2 {
+    margin: 0 0 12px; font-size: clamp(34px, 6vw, 56px); line-height: 1.04; letter-spacing: -.04em; font-weight: 800;
+    background: linear-gradient(135deg, #0a0a0f 30%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .rolehead p { margin: 0 auto; max-width: 560px; color: var(--muted); font-size: 16.5px; }
+  .roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .rolecard {
+    position: relative; overflow: hidden;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 20px 18px 22px; text-align: left; cursor: pointer; color: var(--ink);
+    box-shadow: var(--shadow);
+    transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s, border-color .18s;
+  }
+  .rolecard::before {
+    content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .2s;
+    background: radial-gradient(260px 160px at 0% 0%, rgba(109,94,252,.14), transparent 70%);
+  }
+  .rolecard:hover { transform: translateY(-4px); border-color: rgba(109,94,252,.4); box-shadow: 0 1px 2px rgba(10,10,20,.04), 0 22px 40px -16px rgba(109,94,252,.35); }
+  .rolecard:hover::before { opacity: 1; }
+  .rolecard > * { position: relative; }
+  .rolecard .ri {
+    font-size: 24px; line-height: 1; margin-bottom: 14px;
+    width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center;
+    background: #f1f0ff;
+  }
+  .rolecard b { display: block; font-size: 16.5px; font-weight: 700; letter-spacing: -.02em; margin-bottom: 5px; }
+  .rolecard span { display: block; font-size: 13px; color: var(--muted); line-height: 1.45; }
+  @media (max-width: 980px) { .roles { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .roles { grid-template-columns: 1fr; } }
+
+  /* ---------- inbox + reader ---------- */
+  .app { display: grid; grid-template-columns: 310px 1fr; gap: 18px; align-items: start; }
+  .inbox, .reader {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .inbox-head { padding: 16px 18px; border-bottom: 1px solid var(--line); font-weight: 700; letter-spacing: -.02em; display: flex; justify-content: space-between; align-items: center; }
+  .inbox-head small { color: var(--accent); background: rgba(109,94,252,.1); padding: 2px 9px; border-radius: 99px; font-weight: 600; font-size: 12px; }
+  .item {
+    display: grid; grid-template-columns: 38px 1fr auto; gap: 12px; align-items: center;
+    padding: 13px 16px; border: none; border-bottom: 1px solid var(--line);
+    cursor: pointer; background: #fff; width: 100%; text-align: left; color: var(--ink);
+    position: relative; transition: background .15s;
+  }
+  .item::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: transparent; transition: background .15s; }
+  .item:hover { background: #fafafd; }
+  .item.active { background: #f4f3ff; }
+  .item.active::before { background: var(--accent); }
+  .item .av {
+    width: 38px; height: 38px; border-radius: 12px;
+    display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px;
+  }
+  .item .t { min-width: 0; }
+  .item .n { font-weight: 650; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .s { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .st { font-size: 16px; }
+  .item.unread .n { color: var(--ink); }
+  .item.done .n { color: var(--muted); font-weight: 600; }
+  .item.done .av { opacity: .55; }
+
+  /* reader */
+  .email-head { padding: 24px 28px 16px; border-bottom: 1px solid var(--line); }
+  .subject { font-size: 22px; font-weight: 750; margin: 0 0 16px; letter-spacing: -.03em; line-height: 1.25; }
+  .meta { display: flex; gap: 12px; align-items: center; }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 14px;
+    display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 17px; flex: none;
+  }
+  .from-name { font-weight: 650; }
+  .from-addr { color: var(--muted); font-size: 13px; display: inline-block; }
+  .to { color: var(--muted); font-size: 13px; }
+  .time { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .email-body { padding: 24px 28px 28px; font-size: 15.5px; min-height: 190px; color: #1d1d27; }
+  .email-body p { margin: 0 0 14px; }
+  .cta {
+    display: inline-block; cursor: pointer;
+    background: linear-gradient(135deg, #3b82f6, #6d5efc);
+    color: #fff; text-decoration: none; font-weight: 650;
+    padding: 12px 22px; border-radius: 12px;
+    box-shadow: 0 10px 20px -8px rgba(80,70,230,.55);
+  }
+  .textlink { color: #4b3fd6; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .attach {
+    display: inline-flex; align-items: center; gap: 10px;
+    border: 1px solid var(--line-2); background: #fafafd;
+    padding: 10px 14px; border-radius: 12px; cursor: pointer; font-size: 14px;
+  }
+  .attach small { color: var(--muted); }
+  .sig { color: var(--muted); font-size: 14px; margin-top: 18px; }
+
+  .flag { position: relative; border-radius: 6px; transition: background .3s, box-shadow .3s; }
+  .revealed.phish .flag {
+    background: rgba(245, 165, 36, .28);
+    box-shadow: 0 0 0 3px rgba(245, 165, 36, .28);
+  }
+  .revealed.phish .flag::after {
+    content: attr(data-n);
+    position: absolute; top: -10px; right: -10px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-size: 11px; font-weight: 700;
+    display: grid; place-items: center;
+    box-shadow: 0 4px 10px rgba(0,0,0,.25);
+  }
+
+  .actions { display: flex; gap: 12px; padding: 18px 28px 22px; border-top: 1px solid var(--line); background: #fafafd; }
+  .btn {
+    flex: 1; border: 1px solid transparent; border-radius: 14px;
+    padding: 15px 16px; font-size: 15.5px; font-weight: 700; cursor: pointer; letter-spacing: -.01em;
+    transition: transform .1s, box-shadow .18s, filter .15s;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: scale(.98); }
+  .btn.safe { background: var(--good-bg); color: #067647; border-color: rgba(18,183,106,.35); }
+  .btn.safe:hover:not(:disabled) { box-shadow: 0 12px 22px -12px rgba(18,183,106,.6); }
+  .btn.report { background: var(--ink); color: #fff; }
+  .btn.report:hover:not(:disabled) { box-shadow: 0 12px 22px -10px rgba(10,10,20,.5); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .hint { padding: 0 28px 16px; font-size: 12.5px; color: var(--muted); background: #fafafd; }
+
+  .statusbar {
+    position: fixed; left: 12px; bottom: 12px;
+    background: rgba(10,10,15,.88); color: #e8e8f2; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    padding: 6px 12px; font-size: 12.5px; border-radius: 10px;
+    display: none; max-width: 92vw; word-break: break-all; z-index: 60;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* feedback */
+  .feedback {
+    display: none; margin-top: 18px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 24px 26px; box-shadow: var(--shadow);
+    animation: pop .35s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes pop { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .feedback.good { box-shadow: 0 0 0 2px rgba(18,183,106,.35), var(--shadow); }
+  .feedback.bad  { box-shadow: 0 0 0 2px rgba(240,68,56,.3), var(--shadow); }
+  .verdict { font-size: 22px; font-weight: 800; margin: 0 0 4px; letter-spacing: -.03em; }
+  .good .verdict { color: var(--good); }
+  .bad .verdict { color: var(--bad); }
+  .why { margin: 0 0 14px; color: var(--ink-2); }
+  .hlnote {
+    margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; font-size: 14px;
+    background: rgba(245, 165, 36, .12); border: 1px solid rgba(245, 165, 36, .35); color: #7a4a05;
+  }
+  .flags { margin: 0 0 16px; padding: 0; list-style: none; }
+  .flags li { display: flex; gap: 12px; padding: 6px 0; font-size: 14.5px; }
+  .flags .n {
+    flex: none; width: 22px; height: 22px; border-radius: 50%;
+    background: var(--ink); color: #fff; font-size: 12px; font-weight: 700;
+    display: grid; place-items: center; margin-top: 1px;
+  }
+  .flags .ok { background: var(--good); }
+  .tip { background: #f6f5ff; border: 1px solid rgba(109,94,252,.2); border-radius: 14px; padding: 13px 16px; font-size: 15px; }
+  .tip b { color: #4b3fd6; }
+  .row { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .primary {
+    background: var(--ink); color: #fff; border: none; padding: 13px 22px; border-radius: 999px;
+    font-weight: 650; font-size: 15px; cursor: pointer; letter-spacing: -.01em;
+    transition: transform .1s, box-shadow .18s;
+    box-shadow: 0 12px 24px -12px rgba(10,10,20,.6);
+  }
+  .primary:hover { transform: translateY(-1px); box-shadow: 0 16px 28px -12px rgba(109,94,252,.7); background: linear-gradient(135deg, #1a1530, #3a2fb3); }
+  .primary:active { transform: scale(.98); }
+  .ghost {
+    background: #fff; color: var(--ink-2); border: 1px solid var(--line-2);
+    padding: 12px 18px; border-radius: 999px; font-weight: 600; font-size: 14px; cursor: pointer;
+    transition: background .15s;
+  }
+  .ghost:hover { background: #f5f5f8; }
+
+  /* screens: score / survey / results */
+  .screen { display: none; }
+  .screen.show { display: block; animation: pop .4s cubic-bezier(.2,.8,.2,1); }
+  .panel {
+    background: var(--card); border: 1px solid var(--line); border-radius: 28px;
+    padding: 34px; box-shadow: var(--shadow);
+    max-width: 760px; margin: 0 auto;
+  }
+  .panel h2 { margin: 0 0 6px; font-size: 30px; letter-spacing: -.035em; font-weight: 800; }
+  .panel .sub { color: var(--muted); margin: 0 0 22px; }
+  .bigscore {
+    display: flex; align-items: center; gap: 22px; margin-bottom: 22px;
+    background: linear-gradient(135deg, #f4f3ff, #ecfbff); border: 1px solid rgba(109,94,252,.15);
+    border-radius: 22px; padding: 20px 22px;
+  }
+  .ring {
+    width: 92px; height: 92px; border-radius: 50%; flex: none;
+    display: grid; place-items: center; font-size: 26px; font-weight: 800; color: var(--ink);
+    background: conic-gradient(var(--accent) calc(var(--p) * 1%), #e4e3f5 0);
+    position: relative;
+  }
+  .ring::before { content: ""; position: absolute; inset: 9px; background: #fff; border-radius: 50%; }
+  .ring span { position: relative; }
+  .recap { list-style: none; padding: 0; margin: 0 0 8px; }
+  .recap li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+  .recap li:last-child { border-bottom: none; }
+  .recap .tagp { margin-left: auto; font-size: 12px; font-weight: 650; padding: 3px 10px; border-radius: 99px; }
+  .tagp.p { background: var(--bad-bg); color: #b42318; }
+  .tagp.s { background: var(--good-bg); color: #067647; }
+
+  .q { margin: 0 0 22px; }
+  .q p { margin: 0 0 10px; font-weight: 600; }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .scale button {
+    padding: 13px 0; border-radius: 14px; border: 1px solid var(--line-2); background: #fff;
+    font-weight: 700; font-size: 16px; cursor: pointer; color: var(--muted);
+    transition: all .15s;
+  }
+  .scale button:hover { border-color: var(--accent); color: var(--accent); }
+  .scale button.on { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 10px 18px -10px rgba(10,10,20,.6); }
+  .scale-lab { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 5px; }
+  textarea {
+    width: 100%; min-height: 90px; border: 1px solid var(--line-2); border-radius: 16px;
+    padding: 14px; font: inherit; resize: vertical; background: #fafafd;
+  }
+  textarea:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 4px rgba(109,94,252,.15); background: #fff; }
+
+  .stat { margin: 0 0 18px; }
+  .stat .top { display: flex; justify-content: space-between; font-size: 14.5px; margin-bottom: 6px; }
+  .stat .top b { font-size: 16px; }
+  .bar { height: 10px; border-radius: 99px; background: #ececf4; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); border-radius: 99px; transition: width .7s cubic-bezier(.2,.8,.2,1); }
+  .comments { margin: 8px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 14.5px; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; background: #f3f3f8; border-radius: 14px; padding: 14px; white-space: pre-wrap; margin-top: 12px; }
+
+  .foot { text-align: center; color: var(--muted); font-size: 12px; margin-top: 34px; }
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+    background: rgba(10,10,15,.92); color: #fff;
+    padding: 11px 18px; border-radius: 999px; font-size: 14px; font-weight: 500; display: none; z-index: 80;
+    box-shadow: 0 16px 32px -12px rgba(0,0,0,.4);
+  }
+
+  @media (max-width: 860px) {
+    .topbar { border-radius: 24px; }
+    .app { grid-template-columns: 1fr; }
+    .inbox { order: 2; }
+    .progress-wrap, .time { display: none; }
+    .actions { flex-direction: column; }
+    .email-head, .email-body, .actions, .hint { padding-left: 20px; padding-right: 20px; }
+    .panel { padding: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  .logo { width: 38px; height: 38px; border-radius: 13px; background: linear-gradient(145deg, #7c6cff 0%, #5b4bf0 55%, #22d3ee 140%); box-shadow: 0 8px 18px -6px rgba(109,94,252,.65), inset 0 1px 0 rgba(255,255,255,.35); }
+  .brand b { font-size: 17px; font-weight: 800; letter-spacing: -.035em; }
+  .brand b i { font-style: normal; background: linear-gradient(135deg, #6d5efc, #14b8d4); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .brand span { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+  .i { width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn .i { width: 20px; height: 20px; }
+  .resetbtn { display: inline-flex; align-items: center; gap: 6px; }
+  .resetbtn .i { width: 15px; height: 15px; }
+  .intro .ico { color: var(--accent); }
+  .intro .ico .i { width: 22px; height: 22px; }
+  .rolecard .ri { color: var(--accent); }
+  .rolecard .ri .i { width: 24px; height: 24px; }
+  .item .st { display: grid; place-items: center; }
+  .item .st .i, .recap .i { width: 20px; height: 20px; }
+  .i.ok { color: var(--good); } .i.no { color: var(--bad); }
+  .attach .i { color: var(--muted); width: 18px; height: 18px; }
+</style>
+</head>
+<body>
+
+<div class="topbar" id="topbar">
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 32 32" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="16" cy="7" r="2.2"/>
+      <path d="M16 9.5v12.2a5.2 5.2 0 0 1-9.4 3.1"/>
+      <path d="M16 21.7a5.2 5.2 0 0 0 9.4 3.1"/>
+      <path d="M21.6 21.2l3.8 3.6-4.9 1.3"/>
+    </svg>
+  </div>
+  <div class="brand"><b>Spot the <i>Phish</i></b><span>Inbox security training</span></div>
+  <div class="spacer"></div>
+  <div class="pill hideonrole" id="rolePill"></div>
+  <div class="progress-wrap hideonrole">
+    <div class="progress-label"><span>Progress</span><span id="plabel">0 / 5</span></div>
+    <div class="progress"><i id="pbar"></i></div>
+  </div>
+  <div class="pill hideonrole" id="scorePill">Score 0</div>
+  <button class="resetbtn hideonrole" id="resetBtn" title="Reshuffle the emails and start over"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg> Reset emails</button>
+  <button class="resetbtn hideonrole" id="changeRole" title="Pick a different role">Change role</button>
+</div>
+
+<div class="wrap">
+
+  <!-- ROLE PICKER -->
+  <section class="screen show" id="screen-role">
+    <div class="rolehead">
+      <h2>What's your role?</h2>
+      <p>The emails you get match what your role can access, so the training looks like your real day. Pick one to start.</p>
+    </div>
+    <div class="roles" id="roles"></div>
+  </section>
+
+  <!-- PLAY -->
+  <section class="screen" id="screen-play">
+    <div class="intro">
+      <div class="ico" id="roleIco"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/></svg></div>
+      <div>
+        <div id="roleIntro"></div>
+        <div class="note">
+          <b>About the emails:</b> they come from a made-up company called <b>Aldermere</b>, standing in for any employer. We use a fictional name on purpose so no real company is imitated.
+        </div>
+      </div>
+    </div>
+
+    <div class="app">
+      <aside class="inbox" aria-label="Inbox">
+        <div class="inbox-head">Inbox <small id="inboxCount">5 new</small></div>
+        <div id="list"></div>
+      </aside>
+
+      <main>
+        <div class="reader" id="reader">
+          <div class="email-head">
+            <h1 class="subject" id="subject"></h1>
+            <div class="meta">
+              <div class="avatar" id="avatar"></div>
+              <div>
+                <div class="from-name" id="fromName"></div>
+                <div class="from-addr" id="fromAddr"></div>
+                <div class="to">to me</div>
+              </div>
+              <div class="time" id="time"></div>
+            </div>
+          </div>
+          <div class="email-body" id="body"></div>
+          <div class="actions">
+            <button class="btn safe" id="btnSafe"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/></svg> Safe</button>
+            <button class="btn report" id="btnReport"><svg class="i " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg> Report</button>
+          </div>
+          <div class="hint">Tip: hover over any link or attachment to see where it really goes.</div>
+        </div>
+
+        <div class="feedback" id="feedback" aria-live="polite">
+          <p class="verdict" id="verdict"></p>
+          <p class="why" id="why"></p>
+          <p class="hlnote" id="hlnote" style="display:none"></p>
+          <ul class="flags" id="flags"></ul>
+          <div class="tip"><b>Tip:</b> <span id="tip"></span></div>
+          <div class="row">
+            <button class="primary" id="btnNext">Next email &rarr;</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </section>
+
+  <!-- SCORE -->
+  <section class="screen" id="screen-score">
+    <div class="panel">
+      <h2>Nice work. Here's how you did.</h2>
+      <p class="sub" id="scoreRole">Each email is a decision real employees make every day.</p>
+      <div class="bigscore">
+        <div class="ring" id="ring" style="--p:0"><span id="ringTxt">0/5</span></div>
+        <div>
+          <div style="font-weight:800;font-size:18px" id="scoreHead"></div>
+          <div style="color:var(--muted)" id="scoreSub"></div>
+        </div>
+      </div>
+      <ul class="recap" id="recap"></ul>
+      <div class="row">
+        <button class="primary" id="toSurvey">Give feedback on this prototype &rarr;</button>
+        <button class="ghost" id="replay1">Play again</button>
+        <button class="ghost" id="toRoles">Try another role</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SURVEY -->
+  <section class="screen" id="screen-survey">
+    <div class="panel">
+      <h2>Quick feedback</h2>
+      <p class="sub">30 seconds. 1 = strongly disagree, 5 = strongly agree. This helps our team improve the next version.</p>
+      <div id="qs"></div>
+      <div class="q">
+        <p>What would you change or add?</p>
+        <textarea id="comment" placeholder="Optional"></textarea>
+      </div>
+      <div class="row">
+        <button class="primary" id="submitSurvey">Submit feedback</button>
+        <button class="ghost" id="skipSurvey">Skip to results</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="screen" id="screen-results">
+    <div class="panel">
+      <h2>Team test results</h2>
+      <p class="sub" id="resSub"></p>
+      <div id="stats"></div>
+      <div id="commentsBox"></div>
+      <div class="row">
+        <button class="primary" id="copySummary">Copy summary for slides</button>
+        <button class="ghost" id="nextTester">Next tester</button>
+        <button class="ghost" id="clearResults">Clear results</button>
+      </div>
+      <div class="mono" id="summaryText" style="display:none"></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    Prototype for the Braven Capstone Challenge. All companies, people, and emails are fictional and built for training demos only. Nothing here sends or collects data outside this browser.
+  </div>
+</div>
+
+<div class="statusbar" id="statusbar"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------------- DATA: EMAILS BY ROLE ---------------- */
+  var P = {userPlus:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',bag:'<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',brief:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',crown:'<path d="m2 7 5 4 5-7 5 7 5-4-2 12H4z"/>',clip:'<path d="m21.4 11-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/>',board:'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>',mega:'<path d="m3 11 18-5v12L3 14z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',home:'<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',mail:'<rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/>',ok:'<circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/>',no:'<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',shield:'<path d="M12 2 4 5v6c0 5 3.4 9.3 8 11 4.6-1.7 8-6 8-11V5z"/><path d="m9 12 2 2 4-4"/>',flag:'<path d="M4 22V4M4 4h13l-2 4 2 4H4"/>',refresh:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>'};
+  function I(p, cls) { return '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+
+
+  var NEWHIRE = [
+    {
+      id: "nh1", phish: true, color: "#0ea5e9",
+      name: "Aldermere Onboarding", addr: "onboarding@aldermere-welcome.co", senderFlag: 1,
+      subject: "Welcome! Confirm your login to finish setup", time: "8:15 AM",
+      body:
+        `<p>Hi there,</p>` +
+        `<p>Welcome to the team! To finish your account setup, <span class="flag" data-n="2">reply with your current password</span> so we can transfer your files.</p>` +
+        `<p>Your account will be <span class="flag" data-n="3">deactivated in 24 hours</span> if setup isn't completed.</p>` +
+        `<p><a class="cta flag" data-n="4" data-url="https://aldermere-onboarding-portal.co/login">Finish setup</a></p>` +
+        `<div class="sig">Onboarding Team</div>`,
+      why: "New hires are targeted because they don't yet know what a normal setup email looks like.",
+      flags: [
+        "The sender's domain is <b>aldermere-welcome.co</b>, not aldermere.com.",
+        "Nobody legitimate asks you to send your password, not even IT.",
+        "Fake deadline: a deactivation threat to rush a new hire.",
+        "The button goes to a lookalike site, not the company portal."
+      ],
+      tip: "No one at your company will ever ask for your password. Check your onboarding steps with your manager or HR directly."
+    },
+    {
+      id: "nh2", phish: false, color: "#ec4899",
+      name: "Aldermere HR", addr: "hr@aldermere.com", senderFlag: 0,
+      subject: "Your first-week schedule", time: "8:50 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Welcome aboard! Your first-week schedule is on the <a class="textlink" data-url="https://hr.aldermere.com/onboarding">HR portal</a>. Your manager will meet you at 9:30 on Monday.</p>` +
+        `<div class="sig">People Team</div>`,
+      why: "Legitimate. Real onboarding emails point you to the company portal and never ask for credentials.",
+      flags: [
+        "Correct company domain, and the link goes to <b>hr.aldermere.com</b>.",
+        "Addressed to you by name.",
+        "No password request, deadline threat, or pressure."
+      ],
+      tip: "If you're not sure, open the portal from the bookmark your manager gave you instead of clicking."
+    },
+    {
+      id: "nh3", phish: true, color: "#8b5cf6",
+      name: "Priya Nair (Manager)", addr: "priya.nair.work@outlook.com", senderFlag: 1,
+      subject: "Need a quick favor", time: "9:20 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>I'm stuck in training and need help finishing your account setup. You'll get a text with a code in a minute. <span class="flag" data-n="2">Reply with that code</span> as soon as you see it.</p>` +
+        `<p><span class="flag" data-n="3">Don't mention this to IT.</span> They're backed up this week.</p>` +
+        `<div class="sig">Priya</div>`,
+      why: "Attackers pose as a manager to get a code that approves their own login.",
+      flags: [
+        "Your manager writing from a personal <b>@outlook.com</b> address, not aldermere.com.",
+        "That text code is your login approval. Sharing it lets the attacker in.",
+        "Secrecy: \"don't tell IT\" is meant to stop you from checking."
+      ],
+      tip: "Never share a verification code with anyone. If a manager asks, call or message them on the company chat."
+    },
+    {
+      id: "nh4", phish: false, color: "#10b981",
+      name: "Aldermere IT", addr: "it@aldermere.com", senderFlag: 0,
+      subject: "Book your 15-minute laptop check-in", time: "10:05 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Please pick a time for a short laptop check-in at <a class="textlink" data-url="https://it.aldermere.com/schedule">it.aldermere.com/schedule</a>. We'll confirm your setup and answer questions. We will never ask for your password.</p>` +
+        `<div class="sig">IT Help Desk</div>`,
+      why: "Legitimate. The link, sender, and request all match what IT really does.",
+      flags: [
+        "Correct company domain, and the link matches it.",
+        "States clearly that IT never asks for your password.",
+        "A normal request with no pressure."
+      ],
+      tip: "A good sign: real IT messages tell you what they won't ask for."
+    },
+    {
+      id: "nh5", phish: true, color: "#f97316",
+      name: "Aldermere HR Docs", addr: "hr-docs@aldermere-hr.com", senderFlag: 1,
+      subject: "Sign your employee handbook acknowledgment", time: "11:30 AM",
+      body:
+        `<p>Hello,</p>` +
+        `<p>Please open the attached handbook and click <span class="flag" data-n="2">Enable Content</span> to sign the acknowledgment form.</p>` +
+        `<p><span class="attach flag" data-n="3" data-url="Attachment: Employee_Handbook.docm (a Word file with macros that can run malware)">${I(P.clip)} <b>Employee_Handbook.docm</b> <small>1.4 MB</small></span></p>` +
+        `<p>Complete it <span class="flag" data-n="4">today</span> to avoid a delay in your first paycheck.</p>` +
+        `<div class="sig">HR Team</div>`,
+      why: "Macro files are one of the most common ways to infect a new employee's laptop.",
+      flags: [
+        "The domain is <b>aldermere-hr.com</b> with a hyphen, not aldermere.com.",
+        "\"Enable Content\" is how malicious macros get permission to run.",
+        "A .docm file is a Word document with macros, a common way to carry malware.",
+        "Pressure: threatening your first paycheck to rush you."
+      ],
+      tip: "Never click Enable Content on a file you didn't expect. Check with HR through the portal."
+    }
+  ];
+
+  var RETAIL = [
+    {
+      id: "rt1", phish: true, color: "#0ea5e9",
+      name: "Store Operations", addr: "ops@aldermere-stores.net", senderFlag: 1,
+      subject: "POS update required before opening", time: "6:10 AM",
+      body:
+        `<p>Hi team,</p>` +
+        `<p>A required update must be installed on <span class="flag" data-n="2">your register before opening</span> or sales will not process.</p>` +
+        `<p><span class="attach flag" data-n="3" data-url="Attachment: POS_Update.exe (an installer program that can run malware)">${I(P.clip)} <b>POS_Update.exe</b> <small>3.2 MB</small></span></p>` +
+        `<p><span class="flag" data-n="4">Do not contact IT.</span> They have already approved this.</p>` +
+        `<div class="sig">Store Operations</div>`,
+      why: "A fake point-of-sale update can steal customer card data from every sale.",
+      flags: [
+        "The sender domain is <b>aldermere-stores.net</b>, not aldermere.com.",
+        "Pressure to act before opening, with no chance to check.",
+        "An .exe installer sent by email. Real updates are pushed by IT.",
+        "Telling you not to contact IT is a sign someone doesn't want it checked."
+      ],
+      tip: "Never install software from an email. Tell your store manager and let IT handle updates."
+    },
+    {
+      id: "rt2", phish: false, color: "#10b981",
+      name: "Marcus Lee (Store Manager)", addr: "marcus.lee@aldermere.com", senderFlag: 0,
+      subject: "Schedule for next week is up", time: "7:00 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Next week's schedule is posted on the <a class="textlink" data-url="https://portal.aldermere.com/schedule">staff portal</a>. Let me know before Friday if you need a swap.</p>` +
+        `<div class="sig">Marcus</div>`,
+      why: "Legitimate. Schedule posts are a normal thing for a manager to send.",
+      flags: [
+        "Your manager, on the correct company domain.",
+        "The link goes to <b>portal.aldermere.com</b>, which matches.",
+        "A routine request with no pressure."
+      ],
+      tip: "If a schedule message ever asks for your login by email, go to the portal yourself instead."
+    },
+    {
+      id: "rt3", phish: true, color: "#f97316",
+      name: "Jordan Pike", addr: "jordan.pike88@gmail.com", senderFlag: 0,
+      subject: "Charged twice, refund to my new card please", time: "9:45 AM",
+      body:
+        `<p>Hi,</p>` +
+        `<p>I was charged twice on my order yesterday. Please <span class="flag" data-n="1">refund it to my new card instead</span> because my old card was cancelled. The number is in the attached screenshot.</p>` +
+        `<p><span class="attach flag" data-n="2" data-url="Attachment: proof.html (a web page file that can open a fake page)">${I(P.clip)} <b>proof.html</b> <small>48 KB</small></span></p>` +
+        `<p>My flight leaves in an hour, <span class="flag" data-n="3">please do this right now</span>.</p>` +
+        `<div class="sig">Jordan</div>`,
+      why: "Refund scams trick staff into sending money to the attacker.",
+      flags: [
+        "Refunds should go back to the original payment method, not a different card.",
+        "A .html file is not a screenshot. It can open a fake page.",
+        "Urgency (a flight) is used to rush you past the refund process."
+      ],
+      tip: "Refund only to the original payment method, through the normal system. Ask a manager if a customer pushes back."
+    },
+    {
+      id: "rt4", phish: false, color: "#6366f1",
+      name: "Corporate Communications", addr: "comms@aldermere.com", senderFlag: 0,
+      subject: "Holiday store hours", time: "10:30 AM",
+      body:
+        `<p>Hi everyone,</p>` +
+        `<p>Holiday hours for all stores are on the <a class="textlink" data-url="https://intranet.aldermere.com/holiday-hours">intranet</a>. Please share them with customers who ask.</p>` +
+        `<div class="sig">Corporate Communications</div>`,
+      why: "Legitimate. A company-wide notice that links to the company intranet.",
+      flags: [
+        "Correct company domain, and the link goes to <b>intranet.aldermere.com</b>.",
+        "A routine notice with no request for passwords or payment.",
+        "No pressure or deadline threat."
+      ],
+      tip: "Company notices link to company sites. If the address looks different, report it."
+    },
+    {
+      id: "rt5", phish: true, color: "#8b5cf6",
+      name: "Aldermere Rewards", addr: "rewards@aldermere-perks.co", senderFlag: 1,
+      subject: "Staff offer: 50% off, claim today", time: "12:20 PM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>As a thank you, staff get <span class="flag" data-n="2">50% off</span> this month. <span class="flag" data-n="3">Log in with your staff ID and password</span> to claim your code.</p>` +
+        `<p><a class="cta flag" data-n="4" data-url="https://aldermere-perks.co/claim">Claim my discount</a></p>` +
+        `<div class="sig">Rewards Team</div>`,
+      why: "Attackers use perks and discounts to collect work logins.",
+      flags: [
+        "The domain is <b>aldermere-perks.co</b>, not aldermere.com.",
+        "An offer that's too good to be true is classic bait.",
+        "Real rewards sites don't need your work password.",
+        "The button goes to a lookalike site."
+      ],
+      tip: "Use staff perks only through the portal your company gave you."
+    }
+  ];
+
+  var FINANCE = [
+    {
+      id: "fn1", phish: true, color: "#f97316",
+      name: "Brightline Supplies", addr: "accounts@brightline-supplies.net", senderFlag: 1,
+      subject: "New bank details, update before Friday", time: "8:30 AM",
+      body:
+        `<p>Hello,</p>` +
+        `<p>Our bank has changed. <span class="flag" data-n="2">Please update our payment details</span> before <span class="flag" data-n="4">the Friday payment run</span>. The new account ends in 4410.</p>` +
+        `<p><span class="flag" data-n="3">Reply by email, not by phone.</span> Our phone lines are down this week.</p>` +
+        `<div class="sig">Accounts Receivable</div>`,
+      why: "One changed bank account can send an entire payment to an attacker.",
+      flags: [
+        "The sender domain doesn't match the vendor contact you have on file.",
+        "Bank detail changes sent by email are a top invoice-fraud tactic.",
+        "Telling you not to call stops you from verifying the change.",
+        "A payment deadline adds time pressure."
+      ],
+      tip: "Verify any bank change by calling the vendor on a number you already have, never one from the email."
+    },
+    {
+      id: "fn2", phish: false, color: "#10b981",
+      name: "Payroll Team", addr: "payroll@aldermere.com", senderFlag: 0,
+      subject: "Payroll calendar for December", time: "9:10 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>The December payroll calendar is on the <a class="textlink" data-url="https://hr.aldermere.com/payroll-calendar">HR portal</a>. Please submit any changes by the 10th.</p>` +
+        `<div class="sig">Payroll</div>`,
+      why: "Legitimate. The sender, link, and request all fit normal payroll work.",
+      flags: [
+        "Correct company domain, and the link goes to <b>hr.aldermere.com</b>.",
+        "A routine reminder with a normal deadline.",
+        "No request for bank details or passwords."
+      ],
+      tip: "Real payroll messages send you to the portal. They don't ask you to send account details by email."
+    },
+    {
+      id: "fn3", phish: true, color: "#8b5cf6",
+      name: "Jordan Lee", addr: "jordan.lee.career@gmail.com", senderFlag: 0,
+      subject: "Application: Senior Analyst, resume attached", time: "10:00 AM",
+      body:
+        `<p>Hello,</p>` +
+        `<p>I'm applying for the Senior Analyst role. My resume and portfolio are in the attached file.</p>` +
+        `<p><span class="attach flag" data-n="1" data-url="Attachment: Resume_JordanLee.docm (a Word file with macros that can run malware)">${I(P.clip)} <b>Resume_JordanLee.docm</b> <small>860 KB</small></span></p>` +
+        `<p>Please click <span class="flag" data-n="2">Enable Content</span> to view the portfolio. I have <span class="flag" data-n="3">other offers and need a reply today</span>.</p>` +
+        `<div class="sig">Jordan Lee</div>`,
+      why: "Recruiters and HR open files from strangers all day, which makes resumes a favorite way to deliver malware.",
+      flags: [
+        "A .docm resume is a macro-enabled file. Real resumes are usually PDFs or plain Word files.",
+        "\"Enable Content\" gives a malicious macro permission to run.",
+        "Pressure to reply fast so you skip checks."
+      ],
+      tip: "Open unexpected resumes from your applicant tracking system, not from email attachments."
+    },
+    {
+      id: "fn4", phish: false, color: "#6366f1",
+      name: "Maya Chen (Controller)", addr: "maya.chen@aldermere.com", senderFlag: 0,
+      subject: "Quarter-end close checklist", time: "11:15 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Please send your accruals by Tuesday using the usual shared finance folder. Ping me if anything looks off.</p>` +
+        `<div class="sig">Maya</div>`,
+      why: "Legitimate. A routine request that uses your normal process.",
+      flags: [
+        "A coworker on the correct company domain.",
+        "No links or attachments, and the request uses the usual folder.",
+        "A normal deadline with no pressure."
+      ],
+      tip: "If something feels off even when it's from a known colleague, confirm in chat before acting."
+    },
+    {
+      id: "fn5", phish: true, color: "#ec4899",
+      name: "Jordan K. (Employee)", addr: "jordan.k.aldermere@gmail.com", senderFlag: 1,
+      subject: "Please change my direct deposit", time: "1:40 PM",
+      body:
+        `<p>Hi HR,</p>` +
+        `<p>My old bank account was closed. Please <span class="flag" data-n="2">update my direct deposit to the new account</span> by email. I can't log in to the portal right now.</p>` +
+        `<p>I need it fixed <span class="flag" data-n="3">before payday tomorrow</span>.</p>` +
+        `<div class="sig">Jordan</div>`,
+      why: "Payroll diversion sends an employee's whole paycheck to the attacker.",
+      flags: [
+        "An employee writing from a personal <b>@gmail.com</b> address, not their company email.",
+        "Payroll changes should go through the secure portal, not email.",
+        "A payday deadline pressures you to skip verification."
+      ],
+      tip: "Never change payroll details from an email. Confirm with the employee in person or by phone first."
+    }
+  ];
+
+  var EVERYONE = [
+    {
+      id: "pw", phish: true, color: "#0ea5e9",
+      name: "Aldermere IT Support", addr: "it-support@aldermere-helpdesk.co", senderFlag: 1,
+      subject: "ACTION REQUIRED: Your password expires in 2 hours", time: "8:02 AM",
+      body:
+        `<p class="flag" data-n="3">Dear Employee,</p>` +
+        `<p>Our system shows your network password will <span class="flag" data-n="2">expire in 2 hours</span>. ` +
+        `If you do not verify now, you will be <b>locked out of email, chat, and all client systems</b>.</p>` +
+        `<p>Confirm your credentials immediately to keep your access active.</p>` +
+        `<p><a class="cta flag" data-n="4" data-url="https://aldermere-secure-login.co/verify?session=8f3a21">Verify my account</a></p>` +
+        `<div class="sig">Thank you,<br>IT Security Team</div>`,
+      why: "Clicking that button could hand your login to an attacker.",
+      flags: [
+        "The sender's domain is <b>aldermere-helpdesk.co</b>, not the company's real domain.",
+        "Fake urgency: a 2-hour deadline and a lockout threat to rush you.",
+        "Generic greeting. Real IT emails usually use your name.",
+        "The button's real link goes to a lookalike site, not the company login."
+      ],
+      tip: "Hover over the link and read the real web address. If it doesn't match your company's site, report it."
+    },
+    {
+      id: "lunch", phish: false, color: "#10b981",
+      name: "Priya Nair", addr: "priya.nair@aldermere.com", senderFlag: 0,
+      subject: "Thursday team lunch, 12:30?", time: "8:40 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Booking our usual spot for Thursday at 12:30. Reply with any dietary needs by Wednesday and I'll pass them to the restaurant.</p>` +
+        `<div class="sig">Thanks,<br>Priya</div>`,
+      why: "Good call. Reporting real mail wastes the security team's time, so knowing what's safe matters too.",
+      flags: [
+        "Sender is a coworker on the correct company domain.",
+        "The request is normal and expected, with no link, attachment, or pressure.",
+        "Addressed to you by name with a natural tone."
+      ],
+      tip: "Not every email is a trap. Check the sender, the request, and any links, then reply normally."
+    },
+    {
+      id: "ceo", phish: true, color: "#8b5cf6",
+      name: "Dana Whitfield (CEO)", addr: "dana.whitfield.aldermere@gmail.com", senderFlag: 1,
+      subject: "Quick favor, are you at your desk?", time: "9:05 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>I'm in meetings all day and can't talk. I need you to buy <span class="flag" data-n="2">5 gift cards ($100 each)</span> for a client gift.</p>` +
+        `<p><span class="flag" data-n="3">Keep this between us for now.</span> Send me the codes <span class="flag" data-n="4">as soon as you have them</span>. I'll reimburse you today.</p>` +
+        `<div class="sig">Dana</div>`,
+      why: "This is a classic impersonation scam. Attackers pretend to be executives to get quick, quiet payments.",
+      flags: [
+        "A CEO writing from a free <b>@gmail.com</b> address, not the company domain.",
+        "An unusual request: gift card codes are outside any normal purchasing process.",
+        "Secrecy: \"keep this between us\" is meant to stop you from checking.",
+        "Pressure to act fast, with no time to verify."
+      ],
+      tip: "When a leader asks for money or secrecy, confirm through a different channel, like a call or chat, before acting."
+    },
+    {
+      id: "invoice", phish: true, color: "#f97316",
+      name: "Brightline Supplies Billing", addr: "billing@brightline-supplies.net", senderFlag: 1,
+      subject: "Overdue invoice #88412 attached", time: "10:12 AM",
+      body:
+        `<p class="flag" data-n="2">Hello,</p>` +
+        `<p>Your invoice #88412 is 30 days overdue. Open the attached file to see the amount due and <span class="flag" data-n="3">avoid a late fee</span>.</p>` +
+        `<p><span class="attach flag" data-n="4" data-url="Attachment: Invoice_88412.zip (a compressed file that can hide malware)">${I(P.clip)} <b>Invoice_88412.zip</b> <small>212 KB</small></span></p>` +
+        `<div class="sig">Accounts Receivable</div>`,
+      why: "Opening an unexpected attachment can install malware on your computer.",
+      flags: [
+        "An unfamiliar vendor you don't recall doing business with.",
+        "Generic greeting and no invoice details you can check.",
+        "A late fee threat adds pressure to open it quickly.",
+        "A .zip attachment is a common way to hide malware."
+      ],
+      tip: "Never open an attachment you weren't expecting. Check with the vendor or your finance team first."
+    },
+    {
+      id: "hr", phish: false, color: "#ec4899",
+      name: "Aldermere HR", addr: "hr@aldermere.com", senderFlag: 0,
+      subject: "Benefits enrollment closes Nov 30", time: "11:20 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>A reminder that open enrollment closes on November 30. You can review your options anytime on the <a class="textlink" data-url="https://hr.aldermere.com/benefits">HR portal</a>.</p>` +
+        `<div class="sig">People Team</div>`,
+      why: "This one is legitimate, and a deadline alone is not a red flag.",
+      flags: [
+        "Correct company domain, and the link goes to <b>hr.aldermere.com</b>, which matches.",
+        "Addressed to you by name.",
+        "A real deadline with no threat and no request for passwords or payment."
+      ],
+      tip: "Real deadlines exist. When unsure, skip the link and open the portal yourself from your bookmarks."
+    }
+  ];
+
+  var EXEC = [
+    {
+      id: "ex1", phish: true, color: "#0ea5e9",
+      name: "Legal Counsel", addr: "counsel@aldermere-legal.co", senderFlag: 1,
+      subject: "Confidential: draft term sheet for review", time: "7:45 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>The draft term sheet is ready. <span class="flag" data-n="2">This is strictly confidential, please don't forward it.</span></p>` +
+        `<p>View it in the secure viewer:</p>` +
+        `<p><a class="cta flag" data-n="3" data-url="https://aldermere-legal.co/secure-view">Open secure document</a></p>` +
+        `<p><span class="flag" data-n="4">Sign in with your Aldermere account</span> to unlock it.</p>` +
+        `<div class="sig">Legal</div>`,
+      why: "Executives and assistants handle confidential material, so fake legal documents are a common lure.",
+      flags: [
+        "The domain is <b>aldermere-legal.co</b>, not aldermere.com.",
+        "Secrecy language stops you from asking colleagues.",
+        "The link goes to a lookalike site, not company systems.",
+        "A \"secure viewer\" that asks for your work login is a credential trap."
+      ],
+      tip: "Open confidential documents from your company's normal file system, not from an emailed link."
+    },
+    {
+      id: "ex2", phish: false, color: "#10b981",
+      name: "Corporate Secretary", addr: "corpsec@aldermere.com", senderFlag: 0,
+      subject: "Board meeting agenda, draft", time: "8:20 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>The draft agenda for next week's board meeting is on the <a class="textlink" data-url="https://board.aldermere.com/agenda">board portal</a>. Please send any additions by Wednesday.</p>` +
+        `<div class="sig">Corporate Secretary</div>`,
+      why: "Legitimate. A routine board request that uses the company's own portal.",
+      flags: [
+        "Correct company domain, and the link goes to <b>board.aldermere.com</b>.",
+        "A normal request with a reasonable deadline.",
+        "No secrecy tricks, payment requests, or pressure."
+      ],
+      tip: "If you're unsure about a board portal link, open the portal from your bookmarks."
+    },
+    {
+      id: "ex3", phish: true, color: "#8b5cf6",
+      name: "Dana Whitfield", addr: "dana.w@aldermere-corp.com", senderFlag: 1,
+      subject: "Urgent wire, acquisition deposit", time: "9:50 AM",
+      body:
+        `<p>Alex,</p>` +
+        `<p>I need <span class="flag" data-n="2">$48,000 wired today</span> for the acquisition deposit. I'm boarding a flight, <span class="flag" data-n="3">so no calls please</span>.</p>` +
+        `<p>The account details are in my next email. <span class="flag" data-n="4">Send confirmation within the hour.</span></p>` +
+        `<div class="sig">Dana</div>`,
+      why: "Whaling attacks pose as the CEO to get fast, quiet payments.",
+      flags: [
+        "The domain is <b>aldermere-corp.com</b>, a lookalike of aldermere.com.",
+        "A same-day wire request outside the normal approval process.",
+        "\"No calls\" is designed to stop you from verifying.",
+        "An hour deadline adds pressure."
+      ],
+      tip: "Confirm any payment request from a leader by calling their known number, and follow the approval process."
+    },
+    {
+      id: "ex4", phish: false, color: "#6366f1",
+      name: "Corporate Travel", addr: "travel@aldermere.com", senderFlag: 0,
+      subject: "Your itinerary: Chicago, Nov 20", time: "10:40 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Your trip to Chicago is booked. The full itinerary is in the <a class="textlink" data-url="https://travel.aldermere.com/trip">travel portal</a>. Contact us there for any changes.</p>` +
+        `<div class="sig">Corporate Travel</div>`,
+      why: "Legitimate. It comes from the right domain and links to the company travel portal.",
+      flags: [
+        "Correct company domain, and the link goes to <b>travel.aldermere.com</b>.",
+        "A normal confirmation with no payment or password request.",
+        "No pressure or threat."
+      ],
+      tip: "Travel confirmations are worth a quick check of the sender and link, since attackers copy them often."
+    },
+    {
+      id: "ex5", phish: true, color: "#f97316",
+      name: "Riley Ford, NewsDesk", addr: "riley.ford@newsdesk-journal.com", senderFlag: 0,
+      subject: "Comment needed in 30 minutes", time: "12:05 PM",
+      body:
+        `<p>Hello,</p>` +
+        `<p>We're publishing a story on Aldermere's earnings at 1 PM. Our questions are attached. We need <span class="flag" data-n="3">your comment within 30 minutes</span>.</p>` +
+        `<p><span class="attach flag" data-n="1" data-url="Attachment: Questions.pdf.exe (looks like a PDF but is a program)">${I(P.clip)} <b>Questions.pdf.exe</b> <small>1.1 MB</small></span></p>` +
+        `<p>Please also <span class="flag" data-n="2">confirm the unreleased Q4 numbers</span> so we get them right.</p>` +
+        `<div class="sig">Riley Ford</div>`,
+      why: "Press requests pressure executives and assistants to respond fast.",
+      flags: [
+        "A double extension (.pdf.exe) hides a program inside what looks like a PDF.",
+        "It asks you to confirm unreleased financials, which you should never share.",
+        "A 30-minute deadline pushes you to act before checking."
+      ],
+      tip: "Send press inquiries to your communications team. Never open an attachment you weren't expecting."
+    }
+  ];
+
+  var MANAGER = [
+    {
+      id: "mg1", phish: true, color: "#0ea5e9",
+      name: "Aldermere Access Portal", addr: "access@aldermere-iam.co", senderFlag: 1,
+      subject: "Approve access request for Taylor Brooks (urgent)", time: "8:05 AM",
+      body:
+        `<p>Hello,</p>` +
+        `<p>Taylor Brooks has requested <span class="flag" data-n="2">admin access to the finance shared drive</span>. Your approval is required.</p>` +
+        `<p><a class="cta flag" data-n="4" data-url="https://aldermere-iam.co/approve?id=7731">Approve request</a></p>` +
+        `<p>This request <span class="flag" data-n="3">expires in 1 hour</span>.</p>` +
+        `<div class="sig">Access Management</div>`,
+      why: "Managers approve things all day, which makes a fake approval easy to slip in.",
+      flags: [
+        "The domain is <b>aldermere-iam.co</b>, not aldermere.com.",
+        "A high-privilege request (admin access to finance) approved from an email.",
+        "A one-hour expiry is used to rush the approval.",
+        "The approve button goes to a lookalike site, not the access portal."
+      ],
+      tip: "Approve access only inside the real access portal, and ask whether the person really needs that level."
+    },
+    {
+      id: "mg2", phish: false, color: "#10b981",
+      name: "Payroll Team", addr: "payroll@aldermere.com", senderFlag: 0,
+      subject: "Timesheets due Friday", time: "9:00 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Please approve your team's timesheets in the <a class="textlink" data-url="https://time.aldermere.com/approvals">time system</a> by Friday at noon.</p>` +
+        `<div class="sig">Payroll</div>`,
+      why: "Legitimate. A routine reminder that points to the company time system.",
+      flags: [
+        "Correct company domain, and the link goes to <b>time.aldermere.com</b>.",
+        "A normal weekly task with a normal deadline.",
+        "No request for passwords, payment details, or secrecy."
+      ],
+      tip: "Even for routine approvals, open the system from your bookmarks if you're not sure about a link."
+    },
+    {
+      id: "mg3", phish: true, color: "#8b5cf6",
+      name: "Sam Okafor", addr: "sam.okafor@alderrnere.com", senderFlag: 1,
+      subject: "Expense report needs your approval today", time: "10:20 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>Please approve my expense report of <span class="flag" data-n="2">$3,900</span> today. Receipts are attached.</p>` +
+        `<p><span class="attach flag" data-n="3" data-url="Attachment: Receipts.html (a web page file that can open a fake page)">${I(P.clip)} <b>Receipts.html</b> <small>95 KB</small></span></p>` +
+        `<p>I'm on leave from tomorrow, so I need it <span class="flag" data-n="4">approved before end of day</span>.</p>` +
+        `<div class="sig">Sam</div>`,
+      why: "Lookalike domains are hard to spot when you're approving a lot of requests.",
+      flags: [
+        "The domain is <b>alderrnere.com</b>: \"rn\" is used to look like \"m\" in aldermere.com.",
+        "A large amount sent for quick approval with little detail.",
+        "Receipts should be PDFs or images. A .html file can open a fake page.",
+        "A deadline tied to leave rushes you."
+      ],
+      tip: "Read the sender address letter by letter. Approve expenses inside the expense system, not from email."
+    },
+    {
+      id: "mg4", phish: false, color: "#6366f1",
+      name: "Elena Park (Director)", addr: "elena.park@aldermere.com", senderFlag: 0,
+      subject: "Team offsite planning", time: "11:10 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>I'm planning the Q1 offsite. Please add your availability to the shared calendar poll we used last time and send me any budget concerns.</p>` +
+        `<div class="sig">Elena</div>`,
+      why: "Legitimate. A normal planning request from a colleague on the correct domain.",
+      flags: [
+        "A director on the correct company domain.",
+        "No links or attachments, and the request fits normal planning.",
+        "No pressure or unusual ask."
+      ],
+      tip: "A normal request from a known person with no link or pressure is usually fine to answer."
+    },
+    {
+      id: "mg5", phish: true, color: "#ec4899",
+      name: "Aldermere HR Reviews", addr: "hr-reviews@aldermere-hr.co", senderFlag: 1,
+      subject: "Overdue: performance reviews for your team", time: "1:15 PM",
+      body:
+        `<p>Hello Manager,</p>` +
+        `<p>Reviews for your team are <span class="flag" data-n="2">overdue and will be escalated to leadership</span> if not submitted.</p>` +
+        `<p><a class="cta flag" data-n="3" data-url="https://aldermere-hr.co/reviews/login">Open review form</a></p>` +
+        `<p>Sign in with <span class="flag" data-n="4">your company username and password</span>.</p>` +
+        `<div class="sig">HR Systems</div>`,
+      why: "Managers are used to review deadlines, so a fake overdue notice can feel routine.",
+      flags: [
+        "The domain is <b>aldermere-hr.co</b>, not aldermere.com.",
+        "A threat of escalation to leadership to scare you.",
+        "The form link goes to a lookalike site, not the HR system you already use.",
+        "Entering your company password on a page reached from an email is the trap."
+      ],
+      tip: "Open the HR system from your bookmarks. If a review is really overdue, it will show there."
+    }
+  ];
+
+  var MARKETING = [
+    {
+      id: "mk1", phish: true, color: "#f97316",
+      name: "AdReach Support", addr: "support@adreach-review.net", senderFlag: 1,
+      subject: "Your ad account will be suspended", time: "8:40 AM",
+      body:
+        `<p>Hello,</p>` +
+        `<p>Your Aldermere ad account <span class="flag" data-n="2">violates our policy</span> and will be <span class="flag" data-n="3">permanently suspended in 12 hours</span> unless you appeal.</p>` +
+        `<p><a class="cta flag" data-n="4" data-url="https://adreach-review.net/appeal">Appeal now</a></p>` +
+        `<div class="sig">AdReach Policy Team</div>`,
+      why: "Ad and social accounts are shared, valuable, and often have payment cards attached.",
+      flags: [
+        "The sender isn't the ad platform's official domain.",
+        "Vague policy claims with no specific ad or detail named.",
+        "A 12-hour suspension threat creates panic.",
+        "The appeal button leads to a fake login page."
+      ],
+      tip: "Open the ad platform yourself by typing the address. Real notices also appear inside the account dashboard."
+    },
+    {
+      id: "mk2", phish: false, color: "#10b981",
+      name: "Brand Team", addr: "brand@aldermere.com", senderFlag: 0,
+      subject: "Campaign assets approved", time: "9:25 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>The final campaign assets are approved and uploaded to the <a class="textlink" data-url="https://assets.aldermere.com/campaign">brand asset library</a>. Please use only those versions.</p>` +
+        `<div class="sig">Brand Team</div>`,
+      why: "Legitimate. The sender, link, and request all match normal brand work.",
+      flags: [
+        "Correct company domain, and the link goes to <b>assets.aldermere.com</b>.",
+        "A normal workflow message with no pressure.",
+        "No request for logins or payment."
+      ],
+      tip: "Use the brand asset library from your bookmarks when you can, instead of clicking links in emails."
+    },
+    {
+      id: "mk3", phish: true, color: "#8b5cf6",
+      name: "Mia Rowe", addr: "mia.rowe.collabs@gmail.com", senderFlag: 0,
+      subject: "Paid collab opportunity, media kit attached", time: "10:50 AM",
+      body:
+        `<p>Hi!</p>` +
+        `<p>I'd love to work with your brand. Media kit and rates are attached.</p>` +
+        `<p><span class="attach flag" data-n="1" data-url="Attachment: MediaKit.zip (a compressed file that can hide malware)">${I(P.clip)} <b>MediaKit.zip</b> <small>5.6 MB</small></span></p>` +
+        `<p>To post a preview, please <span class="flag" data-n="2">share the login for your brand page</span>. This <span class="flag" data-n="3">offer expires tonight</span>.</p>` +
+        `<div class="sig">Mia</div>`,
+      why: "Marketing teams talk to outsiders all day, so collab requests are an easy lure.",
+      flags: [
+        "A .zip media kit is a common way to hide malware.",
+        "No legitimate partner needs your account login. They tag your page instead.",
+        "A same-day deadline pushes you to skip checking."
+      ],
+      tip: "Never share a brand account login. Use the platform's built-in partner or team access."
+    },
+    {
+      id: "mk4", phish: false, color: "#6366f1",
+      name: "Analytics Team", addr: "analytics@aldermere.com", senderFlag: 0,
+      subject: "Weekly campaign metrics", time: "11:35 AM",
+      body:
+        `<p>Hi team,</p>` +
+        `<p>Last week's metrics are in the usual shared dashboard. Click-through is up 8%. Let me know if you want a deeper cut.</p>` +
+        `<div class="sig">Analytics</div>`,
+      why: "Legitimate. A routine internal update with no links or requests.",
+      flags: [
+        "Correct company domain.",
+        "No links, attachments, or requests for anything sensitive.",
+        "A normal tone and a normal workflow."
+      ],
+      tip: "Plain internal updates from known teams are usually fine. Watch for new links, files, or logins."
+    },
+    {
+      id: "mk5", phish: true, color: "#ec4899",
+      name: "Copyright Team", addr: "legal@social-copyright-team.com", senderFlag: 1,
+      subject: "Copyright complaint: your post will be removed", time: "1:05 PM",
+      body:
+        `<p>Hello,</p>` +
+        `<p>We received a complaint about a post on your brand page. It will be <span class="flag" data-n="2">removed and your page restricted in 24 hours</span>.</p>` +
+        `<p><a class="cta flag" data-n="3" data-url="https://social-copyright-team.com/verify">Verify your page</a></p>` +
+        `<p>You must <span class="flag" data-n="4">log in to confirm ownership</span>.</p>` +
+        `<div class="sig">Copyright Review</div>`,
+      why: "Brand pages are valuable, so fake policy notices try to scare you into logging in.",
+      flags: [
+        "The sender isn't the platform's official domain.",
+        "A restriction threat with a short deadline.",
+        "The link goes to a lookalike login page.",
+        "A real notice wouldn't need you to log in through an email link."
+      ],
+      tip: "Check policy notices inside the platform's own dashboard, not through an emailed link."
+    }
+  ];
+
+  var REMOTE = [
+    {
+      id: "rm1", phish: true, color: "#0ea5e9",
+      name: "Aldermere IT", addr: "it-vpn@aldermere-vpn.co", senderFlag: 1,
+      subject: "VPN client update required", time: "7:30 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>A new VPN client is required for remote staff. <span class="flag" data-n="2">Install the attached update.</span></p>` +
+        `<p><span class="attach flag" data-n="3" data-url="Attachment: VPN_Setup.exe (an installer program that can run malware)">${I(P.clip)} <b>VPN_Setup.exe</b> <small>18 MB</small></span></p>` +
+        `<p>You'll <span class="flag" data-n="4">lose access tomorrow</span> if you don't.</p>` +
+        `<div class="sig">IT Remote Access</div>`,
+      why: "Remote workers have no IT desk nearby, so fake IT help works well.",
+      flags: [
+        "The domain is <b>aldermere-vpn.co</b>, not aldermere.com.",
+        "IT pushes software updates itself. It doesn't ask you to run files from email.",
+        "An .exe installer can run malware on your laptop.",
+        "A lockout threat pushes you to act fast."
+      ],
+      tip: "Install updates only from your company's software portal, or after confirming with IT on chat."
+    },
+    {
+      id: "rm2", phish: false, color: "#10b981",
+      name: "Calendar", addr: "calendar@aldermere.com", senderFlag: 0,
+      subject: "Monday standup, new meeting link", time: "8:00 AM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>The Monday standup has a new meeting link: <a class="textlink" data-url="https://meet.aldermere.com/standup">meet.aldermere.com/standup</a>. It's the same time as always.</p>` +
+        `<div class="sig">Calendar</div>`,
+      why: "Legitimate. The sender and link both use the company domain.",
+      flags: [
+        "Correct company domain, and the link goes to <b>meet.aldermere.com</b>.",
+        "A routine change with no login request.",
+        "No pressure or deadline threat."
+      ],
+      tip: "A meeting link that matches the company domain is normal. A link to an unknown site is not."
+    },
+    {
+      id: "rm3", phish: true, color: "#8b5cf6",
+      name: "Priya Nair via Docs", addr: "docs-share@sharedoc-notify.com", senderFlag: 1,
+      subject: "Priya shared \"Q4 Plan\" with you", time: "9:40 AM",
+      body:
+        `<p>Hi,</p>` +
+        `<p>Priya shared a document with you. <span class="flag" data-n="2">Sign in again to view it.</span></p>` +
+        `<p><a class="cta flag" data-n="3" data-url="https://sharedoc-notify.com/view?doc=Q4-Plan">Open Q4 Plan</a></p>` +
+        `<div class="sig">Shared Docs</div>`,
+      why: "When you work from home, shared-file notices are normal, so fake ones blend in.",
+      flags: [
+        "The sender is a generic sharing service, not your company's file system.",
+        "A sign-in request from an email link is a credential trap.",
+        "The link goes to an unknown site, not a company address."
+      ],
+      tip: "If someone says they shared a file, ask them in chat, or open your file system directly."
+    },
+    {
+      id: "rm4", phish: false, color: "#6366f1",
+      name: "Security Team", addr: "security@aldermere.com", senderFlag: 0,
+      subject: "Reminder: use the VPN on public Wi-Fi", time: "11:00 AM",
+      body:
+        `<p>Hi all,</p>` +
+        `<p>A reminder to connect to the company VPN before working on public or shared Wi-Fi. Tips for working remotely are at <a class="textlink" data-url="https://security.aldermere.com/remote-tips">security.aldermere.com/remote-tips</a>.</p>` +
+        `<div class="sig">Security Team</div>`,
+      why: "Legitimate. It gives advice and links to the company's own site.",
+      flags: [
+        "Correct company domain, and the link goes to <b>security.aldermere.com</b>.",
+        "It gives advice and asks for nothing sensitive.",
+        "No pressure or threat."
+      ],
+      tip: "Real security reminders tell you what to do. They don't ask for your password or code."
+    },
+    {
+      id: "rm5", phish: true, color: "#f97316",
+      name: "IT Support", addr: "it-remote@aldermere-support.net", senderFlag: 1,
+      subject: "Remote support session for your laptop", time: "1:50 PM",
+      body:
+        `<p>Hi Alex,</p>` +
+        `<p>We noticed a problem with your laptop. Please <span class="flag" data-n="2">download the remote support tool</span> and open it.</p>` +
+        `<p><a class="cta flag" data-n="3" data-url="https://aldermere-support.net/remote-tool">Download tool</a></p>` +
+        `<p>Then <span class="flag" data-n="4">email us the 9-digit session code</span> so we can connect.</p>` +
+        `<div class="sig">IT Support</div>`,
+      why: "A remote support session gives an attacker full control of your laptop.",
+      flags: [
+        "The domain is <b>aldermere-support.net</b>, not aldermere.com.",
+        "IT won't ask you to download a tool from an email link.",
+        "The download link goes to an unknown site.",
+        "That code gives the attacker full control of your laptop."
+      ],
+      tip: "If IT really needs to connect, they'll arrange it through chat or a call you started."
+    }
+  ];
+
+  var ROLES = [
+    { id: "newhire", name: "New hire", icon: I(P.userPlus), emails: NEWHIRE,
+      access: "Your new laptop, email, and onboarding accounts.",
+      issue: "You don't know what a normal setup email looks like yet, so attackers pretend to be IT, HR, or your manager." },
+    { id: "retail", name: "Retail staff", icon: I(P.bag), emails: RETAIL,
+      access: "Point-of-sale registers, shared store devices, and customer payment details.",
+      issue: "Busy shifts, shared devices, and customers who need things now make quick clicks easy to exploit." },
+    { id: "finance", name: "Finance and HR", icon: I(P.brief), emails: FINANCE,
+      access: "Payments, vendor bank details, payroll, and employee records.",
+      issue: "Attackers go where the money and personal data are: fake vendor changes, payroll redirects, and resumes carrying malware." },
+    { id: "everyone", name: "Everyone", icon: I(P.users), emails: EVERYONE,
+      access: "Company email, chat, and shared files.",
+      issue: "Anyone can be hit by password, gift card, or invoice scams." },
+    { id: "exec", name: "Executives and assistants", icon: I(P.crown), emails: EXEC,
+      access: "Confidential documents, calendars, and authority to approve payments.",
+      issue: "Executives and their assistants are targeted by \"whaling\": messages that borrow authority to rush money or files." },
+    { id: "manager", name: "Managers", icon: I(P.board), emails: MANAGER,
+      access: "Approvals for expenses, timesheets, and access, plus your team's information.",
+      issue: "You approve things all day, so a fake request that looks routine can slip through." },
+    { id: "marketing", name: "Marketing", icon: I(P.mega), emails: MARKETING,
+      access: "Social and ad accounts, brand assets, and customer lists.",
+      issue: "Shared brand accounts and constant outside contacts (agencies, influencers, press) are an easy way in." },
+    { id: "remote", name: "Remote workers", icon: I(P.home), emails: REMOTE,
+      access: "The company VPN, cloud files, and video meetings, often from home or public Wi-Fi.",
+      issue: "No IT desk nearby and personal networks make fake IT help messages believable." }
+  ];
+
+  var QUESTIONS = [
+    "I would use this kind of training at work.",
+    "It helped me spot red flags I might normally miss.",
+    "It's more engaging than a yearly security training video."
+  ];
+
+  /* ---------------- HELPERS ---------------- */
+  function $(id) { return document.getElementById(id); }
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function toast(msg) {
+    var t = $("toast"); t.textContent = msg; t.style.display = "block";
+    setTimeout(function () { t.style.display = "none"; }, 1800);
+  }
+
+  /* results storage (per browser, with in-memory fallback) */
+  var KEY = "spot_the_phish_survey_v2";
+  var memory = [];
+  function loadResults() {
+    try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : []; }
+    catch (e) { return memory; }
+  }
+  function saveResults(arr) {
+    memory = arr;
+    try { localStorage.setItem(KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+
+  /* ---------------- STATE ---------------- */
+  var role = null, EM = [], order = [], answers = {}, current = null, ratings = [0, 0, 0];
+
+  function getRole(id) { return ROLES.filter(function (r) { return r.id === id; })[0]; }
+  function getEmail(id) { return EM.filter(function (e) { return e.id === id; })[0]; }
+  function isCorrect(e) {
+    var a = answers[e.id];
+    return (e.phish && a === "report") || (!e.phish && a === "safe");
+  }
+  function score() { return EM.filter(function (e) { return answers[e.id] && isCorrect(e); }).length; }
+  function answeredCount() { return Object.keys(answers).length; }
+
+  function show(name) {
+    ["role", "play", "score", "survey", "results"].forEach(function (n) {
+      $("screen-" + n).classList.toggle("show", n === name);
+    });
+    document.body.classList.toggle("onrole", name === "role");
+    $("topbar").classList.toggle("onrole", name === "role");
+  }
+
+  function buildRoles() {
+    $("roles").innerHTML = ROLES.map(function (r) {
+      return '<button class="rolecard" data-role="' + r.id + '"><div class="ri">' + r.icon + '</div><b>' +
+        esc(r.name) + '</b><span>' + esc(r.access) + '</span></button>';
+    }).join("");
+    Array.prototype.forEach.call($("roles").querySelectorAll(".rolecard"), function (b) {
+      b.addEventListener("click", function () { selectRole(b.getAttribute("data-role")); });
+    });
+  }
+
+  function showRolePicker() {
+    role = null;
+    show("role");
+    window.scrollTo(0, 0);
+  }
+
+  function selectRole(id) {
+    role = getRole(id);
+    EM = role.emails;
+    newGame();
+  }
+
+  function newGame() {
+    if (!role) { showRolePicker(); return; }
+    order = shuffle(EM);
+    answers = {};
+    current = order[0].id;
+    ratings = [0, 0, 0];
+    $("comment").value = "";
+    $("rolePill").textContent = role.name;
+    $("roleIco").innerHTML = role.icon;
+    $("roleIntro").innerHTML =
+      "<b>You're working as: " + esc(role.name) + ".</b> " +
+      "Open each email, hover over links, then decide: <b>Safe</b> or <b>Report</b>. Some are real. You get instant feedback on every one." +
+      '<div class="rl"><b>What you can access:</b> ' + esc(role.access) + '</div>' +
+      '<div class="rl"><b>Why attackers target you:</b> ' + esc(role.issue) + '</div>';
+    renderList();
+    renderEmail();
+    updateHeader();
+    show("play");
+    window.scrollTo(0, 0);
+  }
+
+  function updateHeader() {
+    var n = answeredCount(), total = EM.length;
+    $("plabel").textContent = n + " / " + total;
+    $("pbar").style.width = (total ? n / total * 100 : 0) + "%";
+    $("scorePill").textContent = "Score " + score();
+    var left = total - n;
+    $("inboxCount").textContent = left ? left + " new" : "All done";
+  }
+
+  /* ---------------- RENDER ---------------- */
+  function renderList() {
+    var html = "";
+    order.forEach(function (e) {
+      var a = answers[e.id];
+      var st = a ? (isCorrect(e) ? I(P.ok, "ok") : I(P.no, "no")) : "";
+      var cls = "item " + (a ? "done" : "unread") + (e.id === current ? " active" : "");
+      html += '<button class="' + cls + '" data-id="' + e.id + '">' +
+        '<div class="av" style="background:' + e.color + '">' + esc(e.name.charAt(0)) + '</div>' +
+        '<div class="t"><div class="n">' + esc(e.name) + '</div><div class="s">' + esc(e.subject) + '</div></div>' +
+        '<div class="st">' + st + '</div></button>';
+    });
+    $("list").innerHTML = html;
+    Array.prototype.forEach.call($("list").querySelectorAll(".item"), function (b) {
+      b.addEventListener("click", function () { current = b.getAttribute("data-id"); renderList(); renderEmail(); });
+    });
+  }
+
+  function renderEmail() {
+    var e = getEmail(current);
+    var a = answers[e.id];
+    $("subject").textContent = e.subject;
+    $("fromName").textContent = e.name;
+    var addr = $("fromAddr");
+    addr.textContent = "<" + e.addr + ">";
+    addr.className = "from-addr" + (e.senderFlag ? " flag" : "");
+    if (e.senderFlag) addr.setAttribute("data-n", "1"); else addr.removeAttribute("data-n");
+    $("time").textContent = e.time;
+    var av = $("avatar"); av.textContent = e.name.charAt(0); av.style.background = e.color;
+    $("body").innerHTML = e.body;
+
+    var reader = $("reader");
+    reader.className = "reader" + (a ? " revealed" : "") + (e.phish ? " phish" : "");
+    $("btnSafe").disabled = !!a;
+    $("btnReport").disabled = !!a;
+
+    // link hover status bar
+    Array.prototype.forEach.call($("body").querySelectorAll("[data-url]"), function (el) {
+      el.addEventListener("mouseenter", function () {
+        var s = $("statusbar"); s.textContent = el.getAttribute("data-url"); s.style.display = "block";
+      });
+      el.addEventListener("mouseleave", function () { $("statusbar").style.display = "none"; });
+      el.addEventListener("click", function (ev) { ev.preventDefault(); });
+    });
+
+    if (a) renderFeedback(e); else $("feedback").style.display = "none";
+  }
+
+  function renderFeedback(e) {
+    var ok = isCorrect(e), fb = $("feedback");
+    fb.className = "feedback " + (ok ? "good" : "bad");
+    fb.style.display = "block";
+    var v;
+    if (e.phish) v = ok ? "Nice catch. That was phishing." : "Not quite. That one was phishing.";
+    else v = ok ? "Correct. That one is safe." : "Not quite. That one was actually safe.";
+    $("verdict").textContent = v;
+    $("why").textContent = e.why;
+
+    var hl = $("hlnote");
+    if (e.phish) {
+      hl.style.display = "block";
+      hl.textContent = ok
+        ? "The highlighted parts of the email above are the details that confirm it. The numbers match the list below."
+        : "You missed this one. The highlighted parts of the email above are what to look for, and the numbers match the list below.";
+    } else {
+      hl.style.display = "none";
+    }
+
+    $("flags").innerHTML = e.flags.map(function (f, i) {
+      return '<li><span class="n' + (e.phish ? '' : ' ok') + '">' + (e.phish ? (i + 1) : "&#10003;") + '</span><span>' + f + '</span></li>';
+    }).join("");
+    $("tip").textContent = e.tip;
+    var last = answeredCount() === EM.length;
+    $("btnNext").textContent = last ? "See my score →" : "Next email →";
+  }
+
+  function answer(choice) {
+    if (answers[current]) return;
+    answers[current] = choice;
+    renderList(); renderEmail(); updateHeader();
+    $("feedback").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function next() {
+    if (answeredCount() === EM.length) { showScore(); return; }
+    var idx = order.map(function (e) { return e.id; }).indexOf(current);
+    for (var i = 1; i <= order.length; i++) {
+      var cand = order[(idx + i) % order.length];
+      if (!answers[cand.id]) { current = cand.id; break; }
+    }
+    renderList(); renderEmail();
+    $("reader").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function showScore() {
+    var s = score(), n = EM.length;
+    $("ring").style.setProperty("--p", Math.round(s / n * 100));
+    $("ringTxt").textContent = s + "/" + n;
+    var head = s === n ? "Perfect score." : s >= 4 ? "Strong instincts." : s >= 3 ? "Good start." : "Room to grow.";
+    $("scoreHead").textContent = head;
+    $("scoreSub").textContent = s === n ? "You told every phish from every real email." :
+      "Review the ones you missed. Every miss is a lesson, not a failure.";
+    $("scoreRole").textContent = "Role: " + role.name + ". Each email is a decision real employees make every day.";
+    $("recap").innerHTML = order.map(function (e) {
+      return '<li><span>' + (isCorrect(e) ? I(P.ok, "ok") : I(P.no, "no")) + '</span><span>' + esc(e.subject) +
+        '</span><span class="tagp ' + (e.phish ? "p" : "s") + '">' + (e.phish ? "Phishing" : "Safe") + '</span></li>';
+    }).join("");
+    show("score");
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- SURVEY ---------------- */
+  function buildSurvey() {
+    $("qs").innerHTML = QUESTIONS.map(function (q, i) {
+      var btns = [1, 2, 3, 4, 5].map(function (n) {
+        return '<button type="button" data-q="' + i + '" data-v="' + n + '">' + n + '</button>';
+      }).join("");
+      return '<div class="q"><p>' + (i + 1) + '. ' + esc(q) + '</p><div class="scale">' + btns +
+        '</div><div class="scale-lab"><span>Strongly disagree</span><span>Strongly agree</span></div></div>';
+    }).join("");
+    Array.prototype.forEach.call($("qs").querySelectorAll("button"), function (b) {
+      b.addEventListener("click", function () {
+        var q = +b.getAttribute("data-q"), v = +b.getAttribute("data-v");
+        ratings[q] = v;
+        Array.prototype.forEach.call($("qs").querySelectorAll('button[data-q="' + q + '"]'), function (x) {
+          x.classList.toggle("on", +x.getAttribute("data-v") === v);
+        });
+      });
+    });
+  }
+
+  function submitSurvey() {
+    if (ratings.some(function (r) { return !r; })) { toast("Please rate all 3 statements"); return; }
+    var all = loadResults();
+    all.push({ r: ratings.slice(), c: $("comment").value.trim(), s: score(), role: role ? role.id : "" });
+    saveResults(all);
+    showResults();
+  }
+
+  function stats() {
+    var all = loadResults(), n = all.length;
+    var avgs = QUESTIONS.map(function (_, i) {
+      if (!n) return 0;
+      return all.reduce(function (t, x) { return t + x.r[i]; }, 0) / n;
+    });
+    var agree = QUESTIONS.map(function (_, i) {
+      if (!n) return 0;
+      return Math.round(all.filter(function (x) { return x.r[i] >= 4; }).length / n * 100);
+    });
+    return { all: all, n: n, avgs: avgs, agree: agree };
+  }
+
+  function showResults() {
+    var st = stats();
+    $("resSub").textContent = st.n ? st.n + (st.n === 1 ? " tester so far." : " testers so far.") +
+      " Results are saved in this browser only." : "No responses yet. Have a teammate try it and rate it.";
+    $("stats").innerHTML = st.n ? QUESTIONS.map(function (q, i) {
+      return '<div class="stat"><div class="top"><span>' + esc(q) + '</span><b>' + st.avgs[i].toFixed(1) +
+        ' / 5</b></div><div class="bar"><i style="width:' + (st.avgs[i] / 5 * 100) + '%"></i></div>' +
+        '<div style="font-size:12.5px;color:var(--muted);margin-top:3px">' + st.agree[i] + '% rated 4 or 5</div></div>';
+    }).join("") : "";
+    var cs = st.all.filter(function (x) { return x.c; });
+    $("commentsBox").innerHTML = cs.length ?
+      '<p style="font-weight:700;margin:16px 0 4px">What testers said</p><ul class="comments">' +
+      cs.map(function (x) { return "<li>" + esc(x.c) + "</li>"; }).join("") + "</ul>" : "";
+    show("results");
+    window.scrollTo(0, 0);
+  }
+
+  function copySummary() {
+    var st = stats();
+    if (!st.n) { toast("No results to copy yet"); return; }
+    var lines = ["Spot the Phish prototype test (" + st.n + " testers)"];
+    QUESTIONS.forEach(function (q, i) {
+      lines.push("- " + q + " Avg " + st.avgs[i].toFixed(1) + "/5 (" + st.agree[i] + "% rated 4 or 5)");
+    });
+    var roleCounts = {};
+    st.all.forEach(function (x) {
+      if (x.role) { var r = getRole(x.role); var nm = r ? r.name : x.role; roleCounts[nm] = (roleCounts[nm] || 0) + 1; }
+    });
+    var rc = Object.keys(roleCounts).map(function (k) { return k + " (" + roleCounts[k] + ")"; });
+    if (rc.length) lines.push("Roles tested: " + rc.join(", "));
+    st.all.forEach(function (x) { if (x.c) lines.push("Comment: " + x.c); });
+    var text = lines.join("\n");
+    var box = $("summaryText"); box.textContent = text; box.style.display = "block";
+    function done() { toast("Copied. Paste it into your slide."); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { toast("Select the text below to copy"); });
+      } else { toast("Select the text below to copy"); }
+    } catch (e) { toast("Select the text below to copy"); }
+  }
+
+  /* ---------------- EVENTS ---------------- */
+  $("btnSafe").addEventListener("click", function () { answer("safe"); });
+  $("btnReport").addEventListener("click", function () { answer("report"); });
+  $("btnNext").addEventListener("click", next);
+  $("replay1").addEventListener("click", newGame);
+  $("toRoles").addEventListener("click", showRolePicker);
+  $("changeRole").addEventListener("click", showRolePicker);
+  $("resetBtn").addEventListener("click", function () { newGame(); toast("Emails reset"); });
+  $("toSurvey").addEventListener("click", function () { buildSurvey(); ratings = [0, 0, 0]; show("survey"); window.scrollTo(0, 0); });
+  $("submitSurvey").addEventListener("click", submitSurvey);
+  $("skipSurvey").addEventListener("click", showResults);
+  $("copySummary").addEventListener("click", copySummary);
+  $("nextTester").addEventListener("click", showRolePicker);
+  $("clearResults").addEventListener("click", function () {
+    if (confirm("Clear all saved test results in this browser?")) { saveResults([]); showResults(); toast("Results cleared"); }
+  });
+
+  buildRoles();
+  show("role");
+})();
+</script>
+</body>
+</html>
